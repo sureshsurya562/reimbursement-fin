@@ -266,7 +266,8 @@ export default function SubmitClaimPage() {
 
       for (const bill of values.bills) {
         const fileRef = ref(storage, `claims/${claimId}/${bill.id}-${bill.file.name}`);
-        const uploadResult = await uploadBytes(fileRef, bill.file);
+        const fileBuffer = await bill.file.arrayBuffer();
+        const uploadResult = await uploadBytes(fileRef, fileBuffer);
         const downloadURL = await getDownloadURL(uploadResult.ref);
 
         const billRef = doc(collection(db, `claims/${claimId}/bills`));
@@ -507,5 +508,3 @@ export default function SubmitClaimPage() {
     </div>
   );
 }
-
-    
