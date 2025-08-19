@@ -28,7 +28,7 @@ import { useDropzone } from 'react-dropzone';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import { CalendarIcon, UploadCloud, X, PlusCircle, Trash2, Loader2, Sparkles } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { extractBillData, BillDataOutput } from '@/ai/flows/extract-bill-data';
@@ -230,7 +230,6 @@ export default function SubmitClaimPage() {
             
             if (result.data.billNumber) newValues.billNo = result.data.billNumber;
             if (result.data.billDate) {
-                // More robust date parsing
                 const date = new Date(result.data.billDate + 'T00:00:00');
                 if (!isNaN(date.getTime())) {
                     newValues.billDate = date;
@@ -380,7 +379,7 @@ export default function SubmitClaimPage() {
                                 mode="single"
                                 selected={value}
                                 onSelect={(date) => {
-                                    onChange(date);
+                                    if (date) onChange(date);
                                     handleFieldEdit(index, 'billDate');
                                 }}
                                 disabled={(date) =>
