@@ -1,7 +1,19 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useContext, createContext, ReactNode } from 'react';
-import { onAuthStateChanged, User, GoogleAuthProvider, signInWithRedirect, signOut } from 'firebase/auth';
+import {
+  useState,
+  useEffect,
+  useContext,
+  createContext,
+  ReactNode,
+} from 'react';
+import {
+  onAuthStateChanged,
+  User,
+  GoogleAuthProvider,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 
@@ -32,6 +44,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (loading) return;
 
     const isAuthPage = pathname === '/';
+
     if (user && isAuthPage) {
       router.push('/dashboard');
     } else if (!user && !isAuthPage) {
@@ -39,13 +52,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user, loading, pathname, router]);
 
-
   const signIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithRedirect(auth, provider);
     } catch (error) {
-      console.error("Error during sign in:", error);
+      console.error('Error during sign in:', error);
     }
   };
 
@@ -54,17 +66,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await signOut(auth);
       router.push('/');
     } catch (error) {
-      console.error("Error during sign out:", error);
+      console.error('Error during sign out:', error);
     }
   };
 
   const value = { user, loading, signIn, signOutUser };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {
