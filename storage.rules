@@ -1,19 +1,11 @@
 
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow users to read and write to their own files.
-    match /claims/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // A more open rule for testing if the above fails.
-    // This allows any authenticated user to write to the claims folder.
-    match /claims/{claimId}/{allPaths=**} {
-        allow write: if request.auth != null;
-        allow read: if request.auth != null;
+    // Allow uploads only in the 'claims' folder for authenticated users
+    match /claims/{claimId}/{fileName} {
+      allow read, write: if request.auth != null;
     }
   }
 }
-
-    
