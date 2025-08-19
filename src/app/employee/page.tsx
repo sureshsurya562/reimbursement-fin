@@ -3,10 +3,10 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { DollarSign, CheckCircle, Clock, Calendar, Loader2 } from 'lucide-react';
+import { DollarSign, CheckCircle, Clock, Calendar, Loader2, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
@@ -24,6 +24,7 @@ export default function EmployeeDashboard() {
   const { user } = useAuth();
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
+  const [permissionError, setPermissionError] = useState(false);
   
   const stats = [
     { title: 'Total Claims', value: claims.length, icon: DollarSign },
@@ -39,6 +40,7 @@ export default function EmployeeDashboard() {
     };
 
     setLoading(true);
+    setPermissionError(false);
     const q = query(
         collection(db, 'claims'), 
         where('userId', '==', user.uid),
@@ -55,6 +57,9 @@ export default function EmployeeDashboard() {
       setLoading(false);
     }, (error) => {
       console.error("Error fetching claims: ", error);
+      if (error.code === 'permission-denied') {
+        setPermissionError(true);
+      }
       setLoading(false);
     });
 
@@ -103,7 +108,21 @@ export default function EmployeeDashboard() {
             <CardTitle>Recent Claims</CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
+             {permissionError ? (
+                 <Card className="bg-yellow-50 border-yellow-200">
+                    <CardHeader className="flex flex-row items-start gap-4 space-y-0">
+                        <AlertTriangle className="h-6 w-6 text-yellow-500" />
+                        <div className="flex-1">
+                            <CardTitle className="text-lg text-yellow-900">Permissions Needed</CardTitle>
+                            <CardDescription className="text-yellow-800">
+                                To see your claims, you need to update your database security rules.
+                                Please run the following command in your terminal: <br />
+                                <code className="font-mono bg-yellow-100 p-1 rounded my-2 inline-block text-sm">firebase deploy --only firestore</code>
+                            </CardDescription>
+                        </div>
+                    </CardHeader>
+                </Card>
+            ) : loading ? (
                 <div className="flex justify-center items-center h-40">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
