@@ -21,7 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   
   const isProtectedRoute = pathname.startsWith('/dashboard') || pathname.startsWith('/profile');
-  const isLoginPage = pathname === '/';
+  const isAuthRoute = pathname === '/' || pathname === '/unauthorized';
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -32,23 +32,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Don't run router logic until the auth state is confirmed
     if (loading) {
-      return; // Don't do anything until auth state is confirmed
+      return; 
     }
 
-    if (user && isLoginPage) {
-      // If the user is logged in and on the login page, redirect to dashboard.
-      router.push('/dashboard');
-    } else if (!user && isProtectedRoute) {
-      // If the user is not logged in and trying to access a protected route, redirect to login.
-      router.push('/');
+    if (user) {
+        // User is logged in
+        if (isAuthRoute) {
+            router.push('/dashboard');
+        }
+    } else {
+        // User is not logged in
+        if (isProtectedRoute) {
+            router.push('/');
+        }
     }
 
-  }, [user, loading, pathname, router, isProtectedRoute, isLoginPage]);
+  }, [user, loading, pathname, router, isProtectedRoute, isAuthRoute]);
   
-  // While loading, or if a redirect is about to happen, show a skeleton screen.
-  // This prevents content flashing.
-  if (loading || (user && isLoginPage) || (!user && isProtectedRoute)) {
+  // While loading, or if a redirect is imminent, show a skeleton screen
+  // to prevent content flashing.
+  const showSkeleton = loading || (user && isAuthRoute) || (!user && isProtectedRoute);
+
+  if (showSkeleton) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="flex flex-col items-center space-y-4">

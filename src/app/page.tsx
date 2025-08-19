@@ -7,23 +7,21 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { LogIn } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function Home() {
   const { toast } = useToast();
   const { user, loading } = useAuth();
-  const router = useRouter();
-  const [isSigningIn, setIsSigningIn] = useState(true); // Default to true to handle redirect state
+  const [isProcessingSignIn, setIsProcessingSignIn] = useState(true);
 
   useEffect(() => {
-    // This effect runs once on mount to check for a redirect result.
-    const checkRedirectResult = async () => {
+    // This effect runs on mount to check for a redirect result from Firebase.
+    const checkRedirect = async () => {
       try {
         const result = await getRedirectResult(auth);
         if (result) {
-          // User signed in. AuthProvider will handle the redirect.
-          // No need to do anything here, just let the AuthProvider work.
+          // A sign-in was successful. The AuthProvider will now handle the redirect to the dashboard.
+          // We don't need to do anything else here.
           console.log("Sign-in successful via redirect.", result.user);
         }
       } catch (error: any) {
@@ -35,23 +33,24 @@ export default function Home() {
               variant: "destructive",
           });
         }
-        console.error("Error during redirect check:", error);
+        console.error("Error during redirect result check:", error);
       } finally {
-        // Whether there was a result or not, we can stop showing the "Signing in..." state
-        setIsSigningIn(false);
+        // We're done checking, so we can allow the page to render the button.
+        setIsProcessingSignIn(false);
       }
     };
 
-    checkRedirectResult();
+    checkRedirect();
   }, [toast]);
   
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
-    setIsSigningIn(true);
+    setIsProcessingSignIn(true); // Show loading state on button click
     try {
+      // signInWithRedirect will navigate the user away from the app.
+      // The checkRedirect effect will handle the result when they return.
       await signInWithRedirect(auth, provider);
-      // The user will be redirected away, and the checkRedirectResult effect will handle the result on return.
     } catch (error: any) {
       console.error("Error starting Google sign-in:", error);
       toast({
@@ -59,18 +58,18 @@ export default function Home() {
         description: `Could not start the sign-in process: ${error.message}`,
         variant: "destructive",
       });
-      setIsSigningIn(false);
+      setIsProcessingSignIn(false);
     }
   };
   
-  // AuthProvider handles redirects. If a user is logged in, it will redirect
-  // to /dashboard. We return null here to avoid a flash of the login page.
+  // AuthProvider handles redirects away from this page if the user is already logged in.
+  // We can return null to avoid a "flash" of the login page content.
   if (user) {
     return null;
   }
   
-  // Show a loading state while checking for redirect or if AuthProvider is loading.
-  const showLoadingState = loading || isSigningIn;
+  // Show a loading state while AuthProvider is loading or we're checking the redirect.
+  const showLoadingState = loading || isProcessingSignIn;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-8">
