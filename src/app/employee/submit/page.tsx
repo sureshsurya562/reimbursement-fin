@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -23,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/hooks/use-auth';
 import { db, storage } from '@/lib/firebase';
 import { doc, getDoc, addDoc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useDropzone } from 'react-dropzone';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
@@ -266,20 +265,11 @@ export default function SubmitClaimPage() {
       });
 
       for (const bill of values.bills) {
-        const fileRef = ref(storage, `claims/${claimId}/${bill.id}-${bill.file.name}`);
+        const filePath = `claims/${claimId}/${bill.id}-${bill.file.name}`;
+        const storageRef = ref(storage, filePath);
         
-        // Convert file to data URL string
-        const reader = new FileReader();
-        const filePromise = new Promise<string>((resolve, reject) => {
-          reader.onload = (event) => resolve(event.target?.result as string);
-          reader.onerror = (error) => reject(error);
-          reader.readAsDataURL(bill.file);
-        });
-
-        const fileDataUrl = await filePromise;
-        
-        // Upload using uploadString
-        const uploadResult = await uploadString(fileRef, fileDataUrl, 'data_url');
+        // Upload the file
+        const uploadResult = await uploadBytes(storageRef, bill.file);
         const downloadURL = await getDownloadURL(uploadResult.ref);
 
         const billRef = doc(collection(db, `claims/${claimId}/bills`));
@@ -290,7 +280,7 @@ export default function SubmitClaimPage() {
           aiExtracted: bill.aiData?.data || null,
           userCorrected: bill.userCorrections || [],
           fileUrl: downloadURL,
-          filePath: uploadResult.ref.fullPath,
+          filePath: filePath,
           status: 'pending',
         });
       }
@@ -520,5 +510,3 @@ export default function SubmitClaimPage() {
     </div>
   );
 }
-
-    
