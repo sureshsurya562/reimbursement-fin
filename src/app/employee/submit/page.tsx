@@ -34,7 +34,6 @@ import { useRouter } from 'next/navigation';
 import { extractBillData, BillDataOutput } from '@/ai/flows/extract-bill-data';
 import { Badge } from '@/components/ui/badge';
 
-
 const billSchema = z.object({
   id: z.string(),
   billDate: z.date({ required_error: 'Bill date is required.' }),
@@ -70,7 +69,93 @@ const ConfidenceBadge = ({ score }: { score: number | undefined }) => {
   const level = score > 0.8 ? 'high' : score > 0.5 ? 'medium' : 'low';
   const color = { high: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300', medium: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300', low: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }[level];
   return <Badge variant="outline" className={`ml-2 border-0 ${color}`}><Sparkles className="mr-1 h-3 w-3"/> AI: {level}</Badge>
-}
+};
+
+const FileUploader = ({ fieldIndex, form }: { fieldIndex: number, form: any }) => {
+    const { toast } = useToast();
+    const { getValues, setValue } = form;
+    const [isExtracting, setIsExtracting] = useState(false);
+
+    const onDrop = useCallback(async (acceptedFiles: File[]) => {
+      if (acceptedFiles.length > 0) {
+        const file = acceptedFiles[0];
+        setValue(`bills.${fieldIndex}.file`, file);
+        setIsExtracting(true);
+        try {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onloadend = async () => {
+            const fileDataUri = reader.result as string;
+            const result = await extractBillData({ fileDataUri });
+            
+            if (result.data.billNumber) setValue(`bills.${fieldIndex}.billNo`, result.data.billNumber, { shouldValidate: true });
+            if (result.data.billDate) {
+                const date = new Date(result.data.billDate + 'T00:00:00');
+                if (!isNaN(date.getTime())) {
+                    setValue(`bills.${fieldIndex}.billDate`, date, { shouldValidate: true });
+                }
+            }
+            if (result.data.amount) setValue(`bills.${fieldIndex}.amount`, result.data.amount, { shouldValidate: true });
+            if (result.data.vendorName) setValue(`bills.${fieldIndex}.product`, result.data.vendorName, { shouldValidate: true });
+            if (result.data.purpose) setValue(`bills.${fieldIndex}.purpose`, result.data.purpose, { shouldValidate: true });
+            if (result.data.remarks) setValue(`bills.${fieldIndex}.remarks`, result.data.remarks, { shouldValidate: true });
+            if (result.data.transactionCategory) setValue(`bills.${fieldIndex}.category`, result.data.transactionCategory, { shouldValidate: true });
+            if (result.data.cluster) setValue(`bills.${fieldIndex}.cluster`, result.data.cluster, { shouldValidate: true });
+            
+            setValue(`bills.${fieldIndex}.aiData`, result);
+            setValue(`bills.${fieldIndex}.userCorrections`, []);
+
+            toast({ title: "AI Extraction Complete", description: "Fields have been pre-filled." });
+          };
+        } catch (e) {
+            console.error(e);
+            toast({ variant: "destructive", title: "AI Extraction Failed", description: "Could not extract data from the bill." });
+        } finally {
+            setIsExtracting(false);
+        }
+      }
+    }, [fieldIndex, toast, setValue, getValues]);
+  
+    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+      onDrop,
+      accept: { 'image/*': ['.jpeg', '.png'], 'application/pdf': ['.pdf'] },
+      maxFiles: 1,
+    });
+
+    const currentFile = getValues(`bills.${fieldIndex}.file`);
+    const isProcessing = isExtracting;
+  
+    return (
+        <Controller
+          control={form.control}
+          name={`bills.${fieldIndex}.file`}
+          render={({ fieldState }) => (
+            <div {...getRootProps()} className={cn("border-2 border-dashed rounded-lg p-8 text-center cursor-pointer", isDragActive ? "border-primary" : "border-input", fieldState.error && "border-destructive")}>
+              <input {...getInputProps()} />
+              { isProcessing ? (
+                 <div className="flex flex-col items-center gap-2">
+                    <Loader2 className="h-12 w-12 text-muted-foreground animate-spin" />
+                    <p className="mt-2 text-sm text-muted-foreground">Extracting bill data...</p>
+                 </div>
+              ) : (
+                <>
+                  <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
+                  {currentFile && currentFile.size > 0 ? (
+                    <div>
+                      <p className="mt-2">{currentFile.name}</p>
+                      <Button variant="link" size="sm" className="text-red-500 h-auto p-0" onClick={(e) => { e.stopPropagation(); setValue(`bills.${fieldIndex}.file`, new File([], "")); }}>Remove</Button>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-muted-foreground">{isDragActive ? "Drop the file here..." : "Drag 'n' drop a file here, or click to select one"}</p>
+                  )}
+                </>
+              )}
+              {fieldState.error && <FormMessage>{fieldState.error.message}</FormMessage>}
+            </div>
+          )}
+        />
+    );
+  };
 
 export default function SubmitClaimPage() {
   const { user } = useAuth();
@@ -79,7 +164,6 @@ export default function SubmitClaimPage() {
   const [userData, setUserData] = useState<UserData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isExtracting, setIsExtracting] = useState<Record<string, boolean>>({});
 
   const form = useForm<z.infer<typeof claimSchema>>({
     resolver: zodResolver(claimSchema),
@@ -219,95 +303,6 @@ export default function SubmitClaimPage() {
     }
   };
 
-  const FileUploader = ({ fieldIndex }: { fieldIndex: number }) => {
-    const { toast } = useToast();
-    const { update, getValues } = useFormContext();
-    const [isExtracting, setIsExtracting] = useState(false);
-
-    const onDrop = useCallback(async (acceptedFiles: File[]) => {
-      if (acceptedFiles.length > 0) {
-        const file = acceptedFiles[0];
-        update(fieldIndex, { ...getValues(`bills.${fieldIndex}`), file });
-        setIsExtracting(true);
-        try {
-          const reader = new FileReader();
-          reader.readAsDataURL(file);
-          reader.onloadend = async () => {
-            const fileDataUri = reader.result as string;
-            const result = await extractBillData({ fileDataUri });
-            
-            const currentValues = getValues(`bills.${fieldIndex}`);
-            const newValues: Partial<BillFormValues> = {};
-            
-            if (result.data.billNumber) newValues.billNo = result.data.billNumber;
-            if (result.data.billDate) {
-                const date = new Date(result.data.billDate + 'T00:00:00');
-                if (!isNaN(date.getTime())) {
-                    newValues.billDate = date;
-                }
-            }
-            if (result.data.amount) newValues.amount = result.data.amount;
-            if (result.data.vendorName) newValues.product = result.data.vendorName;
-            if (result.data.purpose) newValues.purpose = result.data.purpose;
-            if (result.data.remarks) newValues.remarks = result.data.remarks;
-            if (result.data.transactionCategory) newValues.category = result.data.transactionCategory;
-            if (result.data.cluster) newValues.cluster = result.data.cluster;
-
-            update(fieldIndex, { ...currentValues, ...newValues, file, aiData: result, userCorrections: [] });
-
-            toast({ title: "AI Extraction Complete", description: "Fields have been pre-filled." });
-          };
-        } catch (e) {
-            console.error(e);
-            toast({ variant: "destructive", title: "AI Extraction Failed", description: "Could not extract data from the bill." });
-        } finally {
-            setIsExtracting(false);
-        }
-      }
-    }, [fieldIndex, toast, update, getValues]);
-  
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
-      onDrop,
-      accept: { 'image/*': ['.jpeg', '.png'], 'application/pdf': ['.pdf'] },
-      maxFiles: 1,
-    });
-
-    const currentFile = getValues(`bills.${fieldIndex}.file`);
-    const isProcessing = isExtracting;
-  
-    return (
-        <Controller
-          control={form.control}
-          name={`bills.${fieldIndex}.file`}
-          render={({ fieldState }) => (
-            <div {...getRootProps()} className={cn("border-2 border-dashed rounded-lg p-8 text-center cursor-pointer", isDragActive ? "border-primary" : "border-input", fieldState.error && "border-destructive")}>
-              <input {...getInputProps()} />
-              { isProcessing ? (
-                 <div className="flex flex-col items-center gap-2">
-                    <Loader2 className="h-12 w-12 text-muted-foreground animate-spin" />
-                    <p className="mt-2 text-sm text-muted-foreground">Extracting bill data...</p>
-                 </div>
-              ) : (
-                <>
-                  <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
-                  {currentFile && currentFile.size > 0 ? (
-                    <div>
-                      <p className="mt-2">{currentFile.name}</p>
-                      <Button variant="link" size="sm" className="text-red-500 h-auto p-0" onClick={(e) => { e.stopPropagation(); update(fieldIndex, { ...getValues(`bills.${fieldIndex}`), file: new File([], "")}); }}>Remove</Button>
-                    </div>
-                  ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">{isDragActive ? "Drop the file here..." : "Drag 'n' drop a file here, or click to select one"}</p>
-                  )}
-                </>
-              )}
-              {fieldState.error && <FormMessage>{fieldState.error.message}</FormMessage>}
-            </div>
-          )}
-        />
-    );
-  };
-  
-
   return (
     <div className="container mx-auto py-8">
       <Form {...form}>
@@ -325,7 +320,7 @@ export default function SubmitClaimPage() {
                 )}
               </CardHeader>
               <CardContent className="space-y-4">
-                <FileUploader fieldIndex={index} />
+                <FileUploader fieldIndex={index} form={form} />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                    <FormField
