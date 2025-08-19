@@ -27,21 +27,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(currentUser);
       setLoading(false);
     });
-
     return () => unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (loading) return;
-
-    if (user && isPublicRoute) {
-      router.push('/dashboard');
-    } else if (!user && isProtectedRoute) {
-      router.push('/');
+    if (loading) {
+      return; // Do nothing while loading
     }
-  }, [user, loading, isProtectedRoute, isPublicRoute, router]);
+
+    if (user && (pathname === '/')) {
+        router.push('/dashboard');
+    }
+
+    if (!user && isProtectedRoute) {
+        router.push('/');
+    }
+
+  }, [user, loading, pathname, router, isProtectedRoute]);
   
-  if (loading || (!user && isProtectedRoute) || (user && isPublicRoute)) {
+  // Show a loading skeleton while we're determining auth state,
+  // or if we are about to redirect.
+  if (loading || (!user && isProtectedRoute) || (user && pathname === '/')) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="flex flex-col items-center space-y-4">
