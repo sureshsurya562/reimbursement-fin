@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,13 +19,15 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useEffect, useState } from 'react';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
 });
 
-export default function SignupPage() {
+
+function SignupForm() {
   const { signUpWithEmail, loading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -59,7 +62,6 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl">Sign Up</CardTitle>
@@ -109,6 +111,20 @@ export default function SignupPage() {
           </div>
         </CardContent>
       </Card>
-    </main>
   );
+}
+
+
+export default function SignupPage() {
+    const [isClient, setIsClient] = useState(false)
+ 
+    useEffect(() => {
+      setIsClient(true)
+    }, [])
+
+    return (
+        <main className="flex min-h-screen flex-col items-center justify-center p-4">
+            {isClient ? <SignupForm /> : null}
+        </main>
+    )
 }
