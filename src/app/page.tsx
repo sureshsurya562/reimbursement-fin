@@ -1,18 +1,40 @@
 "use client";
 
-import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { LogIn } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export default function Home() {
   const { toast } = useToast();
   const { user, isDomainValid } = useAuth();
   const router = useRouter();
+  const [isSigningIn, setIsSigningIn] = useState(false);
+
+  useEffect(() => {
+    const checkRedirect = async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+          // User is signed in. AuthProvider will handle the redirect to /profile.
+        }
+      } catch (error: any) {
+        console.error("Error getting redirect result: ", error);
+        if (error.code !== 'auth/user-cancelled') {
+             toast({
+                title: "Sign-in Failed",
+                description: "There was an error during sign-in. Please try again.",
+                variant: "destructive",
+            });
+        }
+      }
+    };
+    checkRedirect();
+  }, [toast]);
 
   useEffect(() => {
     if (user && isDomainValid) {
@@ -22,8 +44,9 @@ export default function Home() {
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
+    setIsSigningIn(true);
     try {
-      await signInWithPopup(auth, provider);
+      await signInWithRedirect(auth, provider);
     } catch (error) {
       console.error("Error signing in with Google: ", error);
       toast({
@@ -31,6 +54,7 @@ export default function Home() {
         description: "There was an error signing in with Google. Please try again.",
         variant: "destructive",
       });
+      setIsSigningIn(false);
     }
   };
 
@@ -43,9 +67,9 @@ export default function Home() {
         <p className="text-lg text-muted-foreground mb-8">
           Sign in to manage your reimbursements with ease.
         </p>
-        <Button onClick={handleGoogleSignIn} size="lg" className="w-full max-w-xs mx-auto">
+        <Button onClick={handleGoogleSignIn} size="lg" className="w-full max-w-xs mx-auto" disabled={isSigningIn}>
           <LogIn className="mr-2 h-5 w-5" />
-          Sign in with Google
+          {isSigningIn ? "Signing in..." : "Sign in with Google"}
         </Button>
       </div>
     </main>
