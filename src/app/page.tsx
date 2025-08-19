@@ -1,3 +1,4 @@
+
 "use client";
 
 import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth";
@@ -13,33 +14,35 @@ export default function Home() {
   const { toast } = useToast();
   const { user, loading } = useAuth();
   const router = useRouter();
-  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(true); // Default to true to handle redirect state
 
   useEffect(() => {
-    // getRedirectResult should be checked to see if a redirect-based sign-in just completed.
-    const checkRedirect = async () => {
+    // This effect runs once on mount to check for a redirect result.
+    const checkRedirectResult = async () => {
       try {
-        console.log("Checking for redirect result...");
         const result = await getRedirectResult(auth);
         if (result) {
-          // User is signed in. The AuthProvider will handle the redirect to /dashboard.
-          console.log("Redirect result found, user signed in:", result.user);
-        } else {
-          console.log("No redirect result found.");
+          // User signed in. AuthProvider will handle the redirect.
+          // No need to do anything here, just let the AuthProvider work.
+          console.log("Sign-in successful via redirect.", result.user);
         }
       } catch (error: any) {
-        console.error("Error getting redirect result in useEffect:", error);
-        // Do not show a toast for user-cancelled operations.
+        // Handle specific errors, like user cancelling the popup
         if (error.code !== 'auth/user-cancelled') {
-             toast({
-                title: "Sign-in Failed",
-                description: `There was an error during sign-in: ${error.message}`,
-                variant: "destructive",
-            });
+           toast({
+              title: "Sign-in Failed",
+              description: `There was an error during sign-in: ${error.message}`,
+              variant: "destructive",
+          });
         }
+        console.error("Error during redirect check:", error);
+      } finally {
+        // Whether there was a result or not, we can stop showing the "Signing in..." state
+        setIsSigningIn(false);
       }
     };
-    checkRedirect();
+
+    checkRedirectResult();
   }, [toast]);
   
 
@@ -47,26 +50,27 @@ export default function Home() {
     const provider = new GoogleAuthProvider();
     setIsSigningIn(true);
     try {
-      // We use signInWithRedirect which is more robust than popups.
       await signInWithRedirect(auth, provider);
+      // The user will be redirected away, and the checkRedirectResult effect will handle the result on return.
     } catch (error: any) {
-      console.error("Error signing in with Google:", error);
+      console.error("Error starting Google sign-in:", error);
       toast({
         title: "Sign-in Failed",
-        description: `There was an error signing in with Google: ${error.message}`,
+        description: `Could not start the sign-in process: ${error.message}`,
         variant: "destructive",
       });
       setIsSigningIn(false);
     }
   };
   
-  // AuthProvider handles the loading and redirect states. 
-  // We can just render the page content.
+  // AuthProvider handles redirects. If a user is logged in, it will redirect
+  // to /dashboard. We return null here to avoid a flash of the login page.
   if (user) {
-    // If user is logged in, AuthProvider will redirect to /dashboard.
-    // We can return null here to avoid a flash of the login page.
     return null;
   }
+  
+  // Show a loading state while checking for redirect or if AuthProvider is loading.
+  const showLoadingState = loading || isSigningIn;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-8">
@@ -77,9 +81,9 @@ export default function Home() {
         <p className="text-lg text-muted-foreground mb-8">
           Sign in to manage your reimbursements with ease.
         </p>
-        <Button onClick={handleGoogleSignIn} size="lg" className="w-full max-w-xs mx-auto" disabled={isSigningIn || loading}>
+        <Button onClick={handleGoogleSignIn} size="lg" className="w-full max-w-xs mx-auto" disabled={showLoadingState}>
           <LogIn className="mr-2 h-5 w-5" />
-          {isSigningIn || loading ? "Signing in..." : "Sign in with Google"}
+          {showLoadingState ? "Signing in..." : "Sign in with Google"}
         </Button>
       </div>
     </main>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { createContext, useState, useEffect, type ReactNode } from 'react';
@@ -32,20 +33,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (loading) {
-      return; // Do nothing while loading
+      return; // Don't do anything until auth state is confirmed
     }
 
-    if (!user && isProtectedRoute) {
-      router.push('/');
-    } else if (user && isLoginPage) {
+    if (user && isLoginPage) {
+      // If the user is logged in and on the login page, redirect to dashboard.
       router.push('/dashboard');
+    } else if (!user && isProtectedRoute) {
+      // If the user is not logged in and trying to access a protected route, redirect to login.
+      router.push('/');
     }
 
   }, [user, loading, pathname, router, isProtectedRoute, isLoginPage]);
   
-  // Show a loading skeleton while we're determining auth state,
-  // or if we are about to redirect.
-  if (loading || (!user && isProtectedRoute) || (user && isLoginPage)) {
+  // While loading, or if a redirect is about to happen, show a skeleton screen.
+  // This prevents content flashing.
+  if (loading || (user && isLoginPage) || (!user && isProtectedRoute)) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="flex flex-col items-center space-y-4">
