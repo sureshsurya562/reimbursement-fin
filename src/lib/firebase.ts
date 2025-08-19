@@ -4,14 +4,14 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
-// Your web app's Firebase configuration
+// Your web app's Firebase configuration - THIS IS THE PROJECT FOR THE STUDIO WORKSPACE
 const firebaseConfig = {
-  apiKey: "AIzaSyDv1Z_ww71gEHfuZ2Z636bhAtKz-Eg7OcY",
-  authDomain: "optimal-analogy-394213.firebaseapp.com",
-  projectId: "optimal-analogy-394213",
-  storageBucket: "optimal-analogy-394213.appspot.com",
-  messagingSenderId: "234251111713",
-  appId: "1:234251111713:web:8ee95f76e1a2c78d140260"
+  apiKey: "AIzaSyBZ7v7X3K3gl-blCLw8geN9TlfJzmetj5k",
+  authDomain: "reimbursement-flow-4f075.firebaseapp.com",
+  projectId: "reimbursement-flow-4f075",
+  storageBucket: "reimbursement-flow-4f075.appspot.com",
+  messagingSenderId: "370241584333",
+  appId: "1:370241584333:web:6447725d3d7a0e98297d84"
 };
 
 // Initialize Firebase
