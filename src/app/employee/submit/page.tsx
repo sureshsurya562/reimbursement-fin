@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/hooks/use-auth';
 import { db, storage } from '@/lib/firebase';
 import { doc, getDoc, addDoc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { useDropzone } from 'react-dropzone';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
@@ -248,6 +248,7 @@ export default function SubmitClaimPage() {
       return;
     }
     setIsSubmitting(true);
+
     try {
       const claimId = uuidv4();
       const batch = writeBatch(db);
@@ -266,8 +267,19 @@ export default function SubmitClaimPage() {
 
       for (const bill of values.bills) {
         const fileRef = ref(storage, `claims/${claimId}/${bill.id}-${bill.file.name}`);
-        const fileBuffer = await bill.file.arrayBuffer();
-        const uploadResult = await uploadBytes(fileRef, fileBuffer);
+        
+        // Convert file to data URL string
+        const reader = new FileReader();
+        const filePromise = new Promise<string>((resolve, reject) => {
+          reader.onload = (event) => resolve(event.target?.result as string);
+          reader.onerror = (error) => reject(error);
+          reader.readAsDataURL(bill.file);
+        });
+
+        const fileDataUrl = await filePromise;
+        
+        // Upload using uploadString
+        const uploadResult = await uploadString(fileRef, fileDataUrl, 'data_url');
         const downloadURL = await getDownloadURL(uploadResult.ref);
 
         const billRef = doc(collection(db, `claims/${claimId}/bills`));
@@ -508,3 +520,5 @@ export default function SubmitClaimPage() {
     </div>
   );
 }
+
+    
