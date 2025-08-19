@@ -43,7 +43,7 @@ export default function DashboardPage() {
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user.photoURL || ''} alt={user.displayName || ''} />
                 <AvatarFallback>
-                  {user.displayName?.charAt(0).toUpperCase()}
+                  {user.email?.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
             </Button>
@@ -51,7 +51,7 @@ export default function DashboardPage() {
           <DropdownMenuContent className="w-56" align="end" forceMount>
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">{user.displayName}</p>
+                <p className="text-sm font-medium leading-none">{user.displayName || user.email}</p>
                 <p className="text-xs leading-none text-muted-foreground">
                   {user.email}
                 </p>
@@ -68,7 +68,7 @@ export default function DashboardPage() {
       <main className="flex flex-1 flex-col items-center justify-center p-24">
         <div className="text-center">
           <h2 className="text-2xl font-bold">
-            Welcome, {user.displayName}!
+            Welcome!
           </h2>
           <p className="text-muted-foreground">
             You are now logged in.

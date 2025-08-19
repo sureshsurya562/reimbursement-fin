@@ -10,9 +10,10 @@ import {
 import {
   onAuthStateChanged,
   User,
-  GoogleAuthProvider,
-  signInWithRedirect,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   signOut,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
@@ -20,8 +21,10 @@ import { useRouter, usePathname } from 'next/navigation';
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  signIn: () => Promise<void>;
+  signInWithEmail: (email: string, pass: string) => Promise<any>;
+  signUpWithEmail: (email: string, pass: string) => Promise<any>;
   signOutUser: () => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -43,38 +46,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (loading) return;
 
-    const isAuthPage = pathname === '/';
+    const isAuthPage = ['/login', '/signup', '/forgot-password'].includes(pathname);
 
-    if (user) {
-      if (isAuthPage) {
-        router.push('/dashboard');
-      }
-    } else {
-      if (!isAuthPage) {
-        router.push('/');
-      }
+    if (user && isAuthPage) {
+      router.push('/dashboard');
+    } else if (!user && pathname === '/dashboard') {
+      router.push('/login');
     }
   }, [user, loading, pathname, router]);
 
-  const signIn = async () => {
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithRedirect(auth, provider);
-    } catch (error) {
-      console.error('Error during sign in:', error);
-    }
+  const signInWithEmail = (email: string, pass: string) => {
+    return signInWithEmailAndPassword(auth, email, pass);
   };
+
+  const signUpWithEmail = (email: string, pass: string) => {
+    return createUserWithEmailAndPassword(auth, email, pass);
+  };
+
+  const sendPasswordReset = (email: string) => {
+    return sendPasswordResetEmail(auth, email);
+  }
 
   const signOutUser = async () => {
-    try {
-      await signOut(auth);
-      router.push('/');
-    } catch (error) {
-      console.error('Error during sign out:', error);
-    }
+    await signOut(auth);
+    router.push('/login');
   };
 
-  const value = { user, loading, signIn, signOutUser };
+  const value = { user, loading, signInWithEmail, signUpWithEmail, signOutUser, sendPasswordReset };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
