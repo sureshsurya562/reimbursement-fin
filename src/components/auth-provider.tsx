@@ -20,7 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   
   const isProtectedRoute = pathname.startsWith('/dashboard') || pathname.startsWith('/profile');
-  const isPublicRoute = pathname === '/' || pathname === '/unauthorized';
+  const isLoginPage = pathname === '/';
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -35,19 +35,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return; // Do nothing while loading
     }
 
-    if (user && (pathname === '/')) {
-        router.push('/dashboard');
-    }
-
     if (!user && isProtectedRoute) {
-        router.push('/');
+      router.push('/');
+    } else if (user && isLoginPage) {
+      router.push('/dashboard');
     }
 
-  }, [user, loading, pathname, router, isProtectedRoute]);
+  }, [user, loading, pathname, router, isProtectedRoute, isLoginPage]);
   
   // Show a loading skeleton while we're determining auth state,
   // or if we are about to redirect.
-  if (loading || (!user && isProtectedRoute) || (user && pathname === '/')) {
+  if (loading || (!user && isProtectedRoute) || (user && isLoginPage)) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="flex flex-col items-center space-y-4">
