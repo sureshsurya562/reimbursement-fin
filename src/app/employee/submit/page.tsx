@@ -299,27 +299,6 @@ export default function SubmitClaimPage() {
 
   return (
     <div className="container mx-auto py-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>Employee Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingUser ? (
-            <p>Loading user details...</p>
-          ) : userData ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div><span className="font-semibold">Name:</span> {userData.name}</div>
-              <div><span className="font-semibold">Department:</span> {userData.department}</div>
-              <div><span className="font-semibold">HOD Name:</span> {userData.hodName}</div>
-              <div><span className="font-semibold">HOD Email:</span> {userData.hodEmail}</div>
-              <div><span className="font-semibold">CC Emails:</span> {userData.ccEmails.join(', ')}</div>
-            </div>
-          ) : (
-            <p>Could not load user details.</p>
-          )}
-        </CardContent>
-      </Card>
-
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 mt-8">
           {fields.map((field, index) => {
@@ -533,5 +512,3 @@ export default function SubmitClaimPage() {
     </div>
   );
 }
-
-    
