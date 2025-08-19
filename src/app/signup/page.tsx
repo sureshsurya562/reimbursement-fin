@@ -42,11 +42,19 @@ export default function SignupPage() {
       await signUpWithEmail(values.email, values.password);
       router.push('/dashboard');
     } catch (error: any) {
-       toast({
-        variant: 'destructive',
-        title: 'Uh oh! Something went wrong.',
-        description: error.message,
-      });
+      if (error.code === 'auth/email-already-in-use') {
+        toast({
+          variant: 'destructive',
+          title: 'Signup Failed',
+          description: 'This email is already registered. Please login instead.',
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Uh oh! Something went wrong.',
+          description: error.message,
+        });
+      }
     }
   }
 
