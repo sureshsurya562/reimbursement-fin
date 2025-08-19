@@ -10,7 +10,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyDv1Z_ww71gEHfuZ2Z636bhAtKz-Eg7OcY",
   authDomain: "optimal-analogy-394213.firebaseapp.com",
   projectId: "optimal-analogy-394213",
-  storageBucket: "optimal-analogy-394213.firebasestorage.app",
+  storageBucket: "optimal-analogy-394213.appspot.com",
   messagingSenderId: "234251111713",
   appId: "1:234251111713:web:8ee95f76e1a2c78d140260"
 };
