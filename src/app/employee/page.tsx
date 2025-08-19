@@ -24,7 +24,7 @@ export default function EmployeeDashboard() {
   const { user } = useAuth();
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
-  const [permissionError, setPermissionError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   const stats = [
     { title: 'Total Claims', value: claims.length, icon: DollarSign },
@@ -40,7 +40,7 @@ export default function EmployeeDashboard() {
     };
 
     setLoading(true);
-    setPermissionError(false);
+    setError(null);
     const q = query(
         collection(db, 'claims'), 
         where('userId', '==', user.uid),
@@ -58,7 +58,11 @@ export default function EmployeeDashboard() {
     }, (error) => {
       console.error("Error fetching claims: ", error);
       if (error.code === 'permission-denied') {
-        setPermissionError(true);
+        setError('permission-denied');
+      } else if (error.code === 'failed-precondition') {
+        setError('failed-precondition');
+      } else {
+        setError('unknown');
       }
       setLoading(false);
     });
@@ -78,6 +82,29 @@ export default function EmployeeDashboard() {
         return 'outline';
     }
   };
+
+  const ErrorCard = () => (
+     <Card className="bg-yellow-50 border-yellow-200">
+        <CardHeader className="flex flex-row items-start gap-4 space-y-0">
+            <AlertTriangle className="h-6 w-6 text-yellow-500" />
+            <div className="flex-1">
+                <CardTitle className="text-lg text-yellow-900">
+                    {error === 'permission-denied' ? 'Permissions Needed' : 'Database Index Required'}
+                </CardTitle>
+                <CardDescription className="text-yellow-800">
+                    {error === 'permission-denied' ? (
+                        <>To see your claims, you need to update your database security rules.</>
+                    ) : (
+                        <>A database index is required for this query. Your Firestore rules and indexes might not be deployed yet.</>
+                    )}
+                     <br />
+                    Please run the following command in your terminal from the project root: <br />
+                    <code className="font-mono bg-yellow-100 p-1 rounded my-2 inline-block text-sm">firebase deploy --only firestore</code>
+                </CardDescription>
+            </div>
+        </CardHeader>
+    </Card>
+  )
 
   return (
     <div className="flex flex-col gap-8">
@@ -108,21 +135,8 @@ export default function EmployeeDashboard() {
             <CardTitle>Recent Claims</CardTitle>
           </CardHeader>
           <CardContent>
-             {permissionError ? (
-                 <Card className="bg-yellow-50 border-yellow-200">
-                    <CardHeader className="flex flex-row items-start gap-4 space-y-0">
-                        <AlertTriangle className="h-6 w-6 text-yellow-500" />
-                        <div className="flex-1">
-                            <CardTitle className="text-lg text-yellow-900">Permissions Needed</CardTitle>
-                            <CardDescription className="text-yellow-800">
-                                To see your claims, you need to update your database security rules.
-                                Please run the following command in your terminal: <br />
-                                <code className="font-mono bg-yellow-100 p-1 rounded my-2 inline-block text-sm">firebase deploy --only firestore</code>
-                            </CardDescription>
-                        </div>
-                    </CardHeader>
-                </Card>
-            ) : loading ? (
+             {error ? <ErrorCard /> :
+              loading ? (
                 <div className="flex justify-center items-center h-40">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
