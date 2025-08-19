@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { LogOut } from "lucide-react";
+import { LogOut, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function ProfilePage() {
@@ -29,8 +30,7 @@ export default function ProfilePage() {
   };
 
   if (loading || !user) {
-    // AuthProvider should handle redirects, so this is mainly a fallback
-    // and to prevent flicker before the redirect happens.
+    // AuthProvider should handle redirects
     return null;
   }
 
@@ -48,8 +48,9 @@ export default function ProfilePage() {
           <CardDescription>{user.email}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col space-y-2">
-            <Button onClick={() => router.push('/dashboard')} className="w-full">
-                Go to Dashboard
+            <Button onClick={() => router.push('/dashboard')} className="w-full" variant="outline">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Dashboard
             </Button>
           <Button onClick={handleLogout} className="w-full" variant="destructive">
             <LogOut className="mr-2 h-4 w-4" />
