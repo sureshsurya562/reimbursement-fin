@@ -42,7 +42,7 @@ const billSchema = z.object({
   category: z.string().min(1, 'Category is required.'),
   purpose: z.string().min(1, 'Purpose is required.'),
   amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
-  product: z.string().min(1, 'Product is required.'), // Corresponds to vendorName from AI
+  product: z.string().min(1, 'Product/Vendor is required.'), // Corresponds to vendorName from AI
   cluster: z.string().min(1, 'Cluster is required.'),
   remarks: z.string().optional(),
   peopleInvolved: z.array(z.string()).optional(),
@@ -143,8 +143,11 @@ export default function SubmitClaimPage() {
   const handleFieldEdit = (index: number, fieldName: keyof BillFormValues) => {
     const currentBill = form.getValues(`bills.${index}`);
     const corrections = currentBill.userCorrections || [];
-    if (!corrections.includes(fieldName)) {
-      form.setValue(`bills.${index}.userCorrections`, [...corrections, fieldName]);
+    if (currentBill.aiData && !corrections.includes(fieldName)) {
+       update(index, {
+        ...currentBill,
+        userCorrections: [...corrections, fieldName]
+      });
     }
   };
 
@@ -171,7 +174,7 @@ export default function SubmitClaimPage() {
       });
 
       for (const bill of values.bills) {
-        const fileRef = ref(storage, `claims/${claimId}/${bill.file.name}`);
+        const fileRef = ref(storage, `claims/${claimId}/${bill.id}-${bill.file.name}`);
         const uploadResult = await uploadBytes(fileRef, bill.file);
         const downloadURL = await getDownloadURL(uploadResult.ref);
 
@@ -179,6 +182,9 @@ export default function SubmitClaimPage() {
         const { file, ...billDataToSave } = bill;
         batch.set(billRef, {
           ...billDataToSave,
+          billDate: billDataToSave.billDate,
+          aiExtracted: bill.aiData?.data || null,
+          userCorrected: bill.userCorrections || [],
           fileUrl: downloadURL,
           filePath: uploadResult.ref.fullPath,
           status: 'pending',
@@ -189,7 +195,7 @@ export default function SubmitClaimPage() {
       batch.set(approvalRef, {
         claimId,
         level: 1,
-        approverId: 'HOD_USER_ID_PLACEHOLDER',
+        approverId: 'HOD_USER_ID_PLACEHOLDER', // This should be dynamically determined
         status: 'pending',
         createdAt: serverTimestamp(),
       });
@@ -206,11 +212,11 @@ export default function SubmitClaimPage() {
     }
   };
 
-  const FileUploader = ({ field, fieldIndex }: { field: any, fieldIndex: number }) => {
+  const FileUploader = ({ fieldIndex }: { fieldIndex: number }) => {
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
       if (acceptedFiles.length > 0) {
         const file = acceptedFiles[0];
-        form.setValue(`bills.${fieldIndex}.file`, file);
+        form.setValue(`bills.${fieldIndex}.file`, file, { shouldValidate: true });
         setIsExtracting(prev => ({...prev, [fieldIndex]: true}));
         try {
           const reader = new FileReader();
@@ -219,16 +225,15 @@ export default function SubmitClaimPage() {
             const fileDataUri = reader.result as string;
             const result = await extractBillData({ fileDataUri });
             
-            form.setValue(`bills.${fieldIndex}.aiData`, result);
-            
             const currentValues = form.getValues(`bills.${fieldIndex}`);
             const newValues: Partial<BillFormValues> = {};
+            
             if (result.data.billNumber) newValues.billNo = result.data.billNumber;
             if (result.data.billDate) {
-                const parsedDate = parseISO(result.data.billDate);
-                // Check if parsing was successful before setting
-                if (!isNaN(parsedDate.getTime())) {
-                    newValues.billDate = parsedDate;
+                // More robust date parsing
+                const date = new Date(result.data.billDate + 'T00:00:00');
+                if (!isNaN(date.getTime())) {
+                    newValues.billDate = date;
                 }
             }
             if (result.data.amount) newValues.amount = result.data.amount;
@@ -238,8 +243,7 @@ export default function SubmitClaimPage() {
             if (result.data.transactionCategory) newValues.category = result.data.transactionCategory;
             if (result.data.cluster) newValues.cluster = result.data.cluster;
 
-            // Use update from useFieldArray to set multiple values
-            update(fieldIndex, { ...currentValues, ...newValues, file });
+            update(fieldIndex, { ...currentValues, ...newValues, file, aiData: result, userCorrections: [] });
 
             toast({ title: "AI Extraction Complete", description: "Fields have been pre-filled." });
           };
@@ -254,7 +258,7 @@ export default function SubmitClaimPage() {
   
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
       onDrop,
-      accept: { 'image/*': [], 'application/pdf': [] },
+      accept: { 'image/*': ['.jpeg', '.png'], 'application/pdf': ['.pdf'] },
       maxFiles: 1,
     });
 
@@ -262,7 +266,7 @@ export default function SubmitClaimPage() {
     const isProcessing = isExtracting[fieldIndex];
   
     return (
-        <div {...getRootProps()} className={cn("border-2 border-dashed rounded-lg p-8 text-center cursor-pointer", isDragActive ? "border-primary" : "border-input")}>
+        <div {...getRootProps()} className={cn("border-2 border-dashed rounded-lg p-8 text-center cursor-pointer", isDragActive ? "border-primary" : "border-input", form.formState.errors.bills?.[fieldIndex]?.file && "border-destructive")}>
           <input {...getInputProps()} />
           { isProcessing ? (
              <div className="flex flex-col items-center gap-2">
@@ -275,7 +279,7 @@ export default function SubmitClaimPage() {
               {currentFile && currentFile.size > 0 ? (
                 <div>
                   <p className="mt-2">{currentFile.name}</p>
-                  <Button variant="link" size="sm" className="text-red-500" onClick={(e) => { e.stopPropagation(); form.setValue(`bills.${fieldIndex}.file`, new File([], "")); }}>Remove</Button>
+                  <Button variant="link" size="sm" className="text-red-500 h-auto p-0" onClick={(e) => { e.stopPropagation(); update(fieldIndex, { ...form.getValues(`bills.${fieldIndex}`), file: new File([], "")}); }}>Remove</Button>
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-muted-foreground">{isDragActive ? "Drop the file here..." : "Drag 'n' drop a file here, or click to select one"}</p>
@@ -290,8 +294,8 @@ export default function SubmitClaimPage() {
   const ConfidenceBadge = ({ score }: { score: number | undefined }) => {
     if (score === undefined) return null;
     const level = score > 0.8 ? 'high' : score > 0.5 ? 'medium' : 'low';
-    const color = { high: 'bg-green-100 text-green-800', medium: 'bg-yellow-100 text-yellow-800', low: 'bg-red-100 text-red-800' }[level];
-    return <Badge variant="outline" className={`ml-2 ${color}`}><Sparkles className="mr-1 h-3 w-3"/> AI: {level}</Badge>
+    const color = { high: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300', medium: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300', low: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }[level];
+    return <Badge variant="outline" className={`ml-2 border-0 ${color}`}><Sparkles className="mr-1 h-3 w-3"/> AI: {level}</Badge>
   }
 
   return (
@@ -332,14 +336,14 @@ export default function SubmitClaimPage() {
                 )}
               </CardHeader>
               <CardContent className="space-y-4">
-                <Controller
+                <FormField
                   control={form.control}
                   name={`bills.${index}.file`}
-                  render={({ field }) => (
+                  render={() => (
                     <FormItem>
                       <FormLabel>Bill/Receipt</FormLabel>
                       <FormControl>
-                        <FileUploader field={field} fieldIndex={index} />
+                        <FileUploader fieldIndex={index} />
                       </FormControl>
                     </FormItem>
                   )}
@@ -349,7 +353,7 @@ export default function SubmitClaimPage() {
                    <FormField
                       control={form.control}
                       name={`bills.${index}.billDate`}
-                      render={({ field: { onChange, ...fieldProps } }) => (
+                      render={({ field: { onChange, value, ...fieldProps } }) => (
                         <FormItem className="flex flex-col">
                           <FormLabel>Bill Date <ConfidenceBadge score={aiData?.confidences?.billDate} /></FormLabel>
                           <Popover>
@@ -359,11 +363,11 @@ export default function SubmitClaimPage() {
                                   variant={"outline"}
                                   className={cn(
                                     "w-full pl-3 text-left font-normal",
-                                    !fieldProps.value && "text-muted-foreground"
+                                    !value && "text-muted-foreground"
                                   )}
                                 >
-                                  {fieldProps.value ? (
-                                    format(fieldProps.value, "PPP")
+                                  {value ? (
+                                    format(value, "PPP")
                                   ) : (
                                     <span>Pick a date</span>
                                   )}
@@ -374,7 +378,7 @@ export default function SubmitClaimPage() {
                             <PopoverContent className="w-auto p-0" align="start">
                               <Calendar
                                 mode="single"
-                                selected={fieldProps.value}
+                                selected={value}
                                 onSelect={(date) => {
                                     onChange(date);
                                     handleFieldEdit(index, 'billDate');
@@ -520,8 +524,8 @@ export default function SubmitClaimPage() {
           </Button>
           
           <div className="flex justify-end">
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={isSubmitting || loadingUser}>
+              {(isSubmitting || loadingUser) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Submit Claim
             </Button>
           </div>
@@ -530,3 +534,5 @@ export default function SubmitClaimPage() {
     </div>
   );
 }
+
+    

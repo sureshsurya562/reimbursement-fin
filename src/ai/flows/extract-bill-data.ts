@@ -59,7 +59,7 @@ const prompt = ai.definePrompt({
   output: {schema: BillDataOutputSchema},
   prompt: `You are an expert at extracting structured data from images of receipts and bills.
   Your task is to analyze the provided file and extract the key information in JSON format.
-  The date should be in YYYY-MM-DD format.
+  The date MUST be in YYYY-MM-DD format.
   For each field you extract, you must also provide a confidence score between 0 (not confident) and 1 (very confident).
   If you cannot find a value for a field, omit it from the output.
   Infer the transactionCategory based on the vendor and items.
@@ -75,6 +75,11 @@ const extractBillDataFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      throw new Error("AI failed to extract data from the bill.");
+    }
+    return output;
   }
 );
+
+    
