@@ -1,0 +1,19 @@
+// Import the functions you need from the SDKs you need
+import { initializeApp, getApps, getApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyAO6YZ92BWjzpssgnlt6ARJ5IVlEhHsjxA",
+  authDomain: "reimbersement-fin.firebaseapp.com",
+  projectId: "reimbersement-fin",
+  storageBucket: "reimbersement-fin.appspot.com",
+  messagingSenderId: "597015170326",
+  appId: "1:597015170326:web:7b0856363ebd26fcc39437"
+};
+
+// Initialize Firebase
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+const auth = getAuth(app);
+
+export { app, auth };
