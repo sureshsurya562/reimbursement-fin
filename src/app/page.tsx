@@ -11,19 +11,22 @@ import { useEffect, useState } from "react";
 
 export default function Home() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
+    // getRedirectResult should be checked to see if a redirect-based sign-in just completed.
     const checkRedirect = async () => {
       try {
         const result = await getRedirectResult(auth);
         if (result) {
-          // User is signed in. AuthProvider will handle the redirect to /dashboard.
+          // User is signed in. The AuthProvider will handle the redirect to /dashboard.
+          // No need to do anything here.
         }
       } catch (error: any) {
         console.error("Error getting redirect result: ", error);
+        // Do not show a toast for user-cancelled operations.
         if (error.code !== 'auth/user-cancelled') {
              toast({
                 title: "Sign-in Failed",
@@ -35,17 +38,13 @@ export default function Home() {
     };
     checkRedirect();
   }, [toast]);
-
-  useEffect(() => {
-    if (user) {
-      router.push("/dashboard");
-    }
-  }, [user, router]);
+  
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     setIsSigningIn(true);
     try {
+      // We use signInWithRedirect which is more robust than popups.
       await signInWithRedirect(auth, provider);
     } catch (error) {
       console.error("Error signing in with Google: ", error);
@@ -57,6 +56,14 @@ export default function Home() {
       setIsSigningIn(false);
     }
   };
+  
+  // AuthProvider handles the loading and redirect states. 
+  // We can just render the page content.
+  if (user) {
+    // If user is logged in, AuthProvider will redirect to /dashboard.
+    // We can return null here to avoid a flash of the login page.
+    return null;
+  }
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-8">
@@ -67,9 +74,9 @@ export default function Home() {
         <p className="text-lg text-muted-foreground mb-8">
           Sign in to manage your reimbursements with ease.
         </p>
-        <Button onClick={handleGoogleSignIn} size="lg" className="w-full max-w-xs mx-auto" disabled={isSigningIn}>
+        <Button onClick={handleGoogleSignIn} size="lg" className="w-full max-w-xs mx-auto" disabled={isSigningIn || loading}>
           <LogIn className="mr-2 h-5 w-5" />
-          {isSigningIn ? "Signing in..." : "Sign in with Google"}
+          {isSigningIn || loading ? "Signing in..." : "Sign in with Google"}
         </Button>
       </div>
     </main>
