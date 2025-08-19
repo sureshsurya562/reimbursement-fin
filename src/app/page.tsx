@@ -19,18 +19,21 @@ export default function Home() {
     // getRedirectResult should be checked to see if a redirect-based sign-in just completed.
     const checkRedirect = async () => {
       try {
+        console.log("Checking for redirect result...");
         const result = await getRedirectResult(auth);
         if (result) {
           // User is signed in. The AuthProvider will handle the redirect to /dashboard.
-          // No need to do anything here.
+          console.log("Redirect result found, user signed in:", result.user);
+        } else {
+          console.log("No redirect result found.");
         }
       } catch (error: any) {
-        console.error("Error getting redirect result: ", error);
+        console.error("Error getting redirect result in useEffect:", error);
         // Do not show a toast for user-cancelled operations.
         if (error.code !== 'auth/user-cancelled') {
              toast({
                 title: "Sign-in Failed",
-                description: "There was an error during sign-in. Please try again.",
+                description: `There was an error during sign-in: ${error.message}`,
                 variant: "destructive",
             });
         }
@@ -46,11 +49,11 @@ export default function Home() {
     try {
       // We use signInWithRedirect which is more robust than popups.
       await signInWithRedirect(auth, provider);
-    } catch (error) {
-      console.error("Error signing in with Google: ", error);
+    } catch (error: any) {
+      console.error("Error signing in with Google:", error);
       toast({
         title: "Sign-in Failed",
-        description: "There was an error signing in with Google. Please try again.",
+        description: `There was an error signing in with Google: ${error.message}`,
         variant: "destructive",
       });
       setIsSigningIn(false);
