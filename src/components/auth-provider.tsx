@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (emailDomain === VALID_DOMAIN) {
           setIsDomainValid(true);
           if (pathname === '/' || pathname === '/unauthorized') {
-            router.push('/profile');
+            router.push('/dashboard');
           }
         } else {
           setIsDomainValid(false);
@@ -42,8 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setUser(null);
         setIsDomainValid(null);
-        if (pathname === '/profile' || pathname === '/unauthorized') {
-          router.push('/');
+        if (pathname !== '/' && pathname !== '/unauthorized') {
+            router.push('/');
         }
       }
       setLoading(false);
@@ -64,6 +64,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
+
+  // Prevent rendering children for paths that will redirect
+  if (!user && (pathname.startsWith('/dashboard') || pathname.startsWith('/profile'))) {
+    return null;
+  }
+   if (user && !isDomainValid && pathname !== '/unauthorized') {
+    return null;
+   }
+   if (user && isDomainValid && (pathname === '/' || pathname === '/unauthorized')) {
+    return null;
+   }
+
 
   return (
     <AuthContext.Provider value={{ user, loading, isDomainValid }}>

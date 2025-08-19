@@ -47,7 +47,10 @@ export default function ProfilePage() {
           <CardTitle className="text-2xl font-headline">{user.displayName || "User"}</CardTitle>
           <CardDescription>{user.email}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col space-y-2">
+            <Button onClick={() => router.push('/dashboard')} className="w-full">
+                Go to Dashboard
+            </Button>
           <Button onClick={handleLogout} className="w-full" variant="destructive">
             <LogOut className="mr-2 h-4 w-4" />
             Logout

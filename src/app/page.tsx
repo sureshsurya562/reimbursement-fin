@@ -20,7 +20,7 @@ export default function Home() {
       try {
         const result = await getRedirectResult(auth);
         if (result) {
-          // User is signed in. AuthProvider will handle the redirect to /profile.
+          // User is signed in. AuthProvider will handle the redirect to /dashboard.
         }
       } catch (error: any) {
         console.error("Error getting redirect result: ", error);
@@ -38,7 +38,7 @@ export default function Home() {
 
   useEffect(() => {
     if (user && isDomainValid) {
-      router.push("/profile");
+      router.push("/dashboard");
     }
   }, [user, isDomainValid, router]);
 
