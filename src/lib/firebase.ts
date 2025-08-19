@@ -7,18 +7,18 @@ import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyAO6YZ92BWjzpssgnlt6ARJ5IVlEhHsjxA",
-  authDomain: "reimbersement-fin.firebaseapp.com",
-  projectId: "reimbersement-fin",
-  storageBucket: "reimbersement-fin.appspot.com",
-  messagingSenderId: "597015170326",
-  appId: "1:597015170326:web:7b0856363ebd26fcc39437"
+  "projectId": "reimbursement-flow-4f075",
+  "appId": "1:370241584333:web:6447725d3d7a0e98297d84",
+  "storageBucket": "reimbursement-flow-4f075.appspot.com",
+  "apiKey": "AIzaSyBZ7v7X3K3gl-blCLw8geN9TlfJzmetj5k",
+  "authDomain": "reimbursement-flow-4f075.firebaseapp.com",
+  "messagingSenderId": "370241584333"
 };
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app, "gs://reimbersement-fin.appspot.com");
+const storage = getStorage(app, "gs://reimbursement-flow-4f075.appspot.com");
 
 export { app, auth, db, storage };
