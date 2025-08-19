@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 
 export default function Home() {
   const { toast } = useToast();
-  const { user, isDomainValid } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
@@ -37,10 +37,10 @@ export default function Home() {
   }, [toast]);
 
   useEffect(() => {
-    if (user && isDomainValid) {
+    if (user) {
       router.push("/dashboard");
     }
-  }, [user, isDomainValid, router]);
+  }, [user, router]);
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
