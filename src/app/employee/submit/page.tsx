@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -23,7 +22,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/hooks/use-auth';
 import { db, storage } from '@/lib/firebase';
 import { doc, getDoc, addDoc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useDropzone } from 'react-dropzone';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
@@ -33,6 +31,14 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { extractBillData, BillDataOutput } from '@/ai/flows/extract-bill-data';
 import { Badge } from '@/components/ui/badge';
+import { uploadFile } from '@/app/actions/upload-file';
+
+const fileSchema = z.object({
+  name: z.string(),
+  type: z.string(),
+  size: z.number(),
+  base64: z.string(),
+}).refine(file => file.size > 0, 'A file is required.');
 
 const billSchema = z.object({
   id: z.string(),
@@ -45,7 +51,7 @@ const billSchema = z.object({
   cluster: z.string().min(1, 'Cluster is required.'),
   remarks: z.string().optional(),
   peopleInvolved: z.array(z.string()).optional(),
-  file: z.instanceof(File).refine(file => file.size > 0, 'A file is required.'),
+  file: fileSchema,
   aiData: z.any().optional(),
   userCorrections: z.array(z.string()).optional(),
 });
@@ -79,12 +85,14 @@ const FileUploader = ({ fieldIndex, form }: { fieldIndex: number, form: any }) =
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
       if (acceptedFiles.length > 0) {
         const file = acceptedFiles[0];
-        setValue(`bills.${fieldIndex}.file`, file);
         setIsExtracting(true);
         try {
           const reader = new FileReader();
           reader.readAsDataURL(file);
           reader.onloadend = async () => {
+            const base64 = (reader.result as string).split(',')[1];
+            setValue(`bills.${fieldIndex}.file`, { name: file.name, type: file.type, size: file.size, base64 }, { shouldValidate: true });
+
             const fileDataUri = reader.result as string;
             const result = await extractBillData({ fileDataUri });
             
@@ -143,14 +151,14 @@ const FileUploader = ({ fieldIndex, form }: { fieldIndex: number, form: any }) =
                   {currentFile && currentFile.size > 0 ? (
                     <div>
                       <p className="mt-2">{currentFile.name}</p>
-                      <Button variant="link" size="sm" className="text-red-500 h-auto p-0" onClick={(e) => { e.stopPropagation(); setValue(`bills.${fieldIndex}.file`, new File([], "")); }}>Remove</Button>
+                      <Button variant="link" size="sm" className="text-red-500 h-auto p-0" onClick={(e) => { e.stopPropagation(); setValue(`bills.${fieldIndex}.file`, { name: '', type: '', size: 0, base64: '' }); }}>Remove</Button>
                     </div>
                   ) : (
                     <p className="mt-2 text-sm text-muted-foreground">{isDragActive ? "Drop the file here..." : "Drag 'n' drop a file here, or click to select one"}</p>
                   )}
                 </>
               )}
-              {fieldState.error && <FormMessage>{fieldState.error.message}</FormMessage>}
+              {fieldState.error && <FormMessage>{typeof fieldState.error.message === 'string' ? fieldState.error.message : 'A file is required'}</FormMessage>}
             </div>
           )}
         />
@@ -218,7 +226,7 @@ export default function SubmitClaimPage() {
       cluster: '',
       remarks: '',
       peopleInvolved: [],
-      file: new File([], ""),
+      file: { name: '', type: '', size: 0, base64: '' },
       aiData: null,
       userCorrections: [],
     });
@@ -268,10 +276,16 @@ export default function SubmitClaimPage() {
       for (const bill of values.bills) {
         const fileId = uuidv4();
         const filePath = `claims/${claimId}/${fileId}-${bill.file.name}`;
-        const storageRef = ref(storage, filePath);
         
-        const uploadResult = await uploadBytes(storageRef, bill.file);
-        const downloadURL = await getDownloadURL(uploadResult.ref);
+        const { downloadURL, error } = await uploadFile({
+            base64: bill.file.base64,
+            filePath: filePath,
+            contentType: bill.file.type,
+        });
+
+        if (error || !downloadURL) {
+            throw new Error(error || "File upload failed and returned no URL.");
+        }
 
         const billRef = doc(collection(db, `claims/${claimId}/bills`));
         const { file, ...billDataToSave } = bill;
