@@ -19,7 +19,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useEffect, useState } from 'react';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -27,7 +26,7 @@ const formSchema = z.object({
 });
 
 
-function SignupForm() {
+export default function SignupPage() {
   const { signUpWithEmail, loading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -62,6 +61,7 @@ function SignupForm() {
   }
 
   return (
+    <main className="flex min-h-screen flex-col items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl">Sign Up</CardTitle>
@@ -111,20 +111,6 @@ function SignupForm() {
           </div>
         </CardContent>
       </Card>
+    </main>
   );
-}
-
-
-export default function SignupPage() {
-    const [isClient, setIsClient] = useState(false)
- 
-    useEffect(() => {
-      setIsClient(true)
-    }, [])
-
-    return (
-        <main className="flex min-h-screen flex-col items-center justify-center p-4">
-            {isClient ? <SignupForm /> : null}
-        </main>
-    )
 }
