@@ -66,7 +66,18 @@ export default function SubmitClaimPage() {
   const form = useForm<z.infer<typeof claimSchema>>({
     resolver: zodResolver(claimSchema),
     defaultValues: {
-      bills: [],
+      bills: [{
+          id: uuidv4(),
+          billDate: new Date(),
+          billNo: '',
+          category: '',
+          purpose: '',
+          amount: 0,
+          product: '',
+          cluster: '',
+          remarks: '',
+          peopleInvolved: [],
+      }],
     },
   });
 
@@ -118,12 +129,6 @@ export default function SubmitClaimPage() {
       peopleInvolved: [],
     });
   }, [append]);
-
-  useEffect(() => {
-    if (fields.length === 0) {
-      addBill();
-    }
-  }, [fields.length, addBill]);
 
   const onSubmit = async (values: z.infer<typeof claimSchema>) => {
     if (!user || !userData) {
