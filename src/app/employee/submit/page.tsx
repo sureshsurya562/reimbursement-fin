@@ -66,18 +66,7 @@ export default function SubmitClaimPage() {
   const form = useForm<z.infer<typeof claimSchema>>({
     resolver: zodResolver(claimSchema),
     defaultValues: {
-      bills: [{
-          id: uuidv4(),
-          billDate: new Date(),
-          billNo: '',
-          category: '',
-          purpose: '',
-          amount: 0,
-          product: '',
-          cluster: '',
-          remarks: '',
-          peopleInvolved: [],
-      }],
+      bills: [],
     },
   });
 
@@ -85,6 +74,28 @@ export default function SubmitClaimPage() {
     control: form.control,
     name: 'bills',
   });
+
+  const addBill = useCallback(() => {
+    append({
+      id: uuidv4(),
+      billDate: new Date(),
+      billNo: '',
+      category: '',
+      purpose: '',
+      amount: 0,
+      product: '',
+      cluster: '',
+      remarks: '',
+      peopleInvolved: [],
+    });
+  }, [append]);
+
+  useEffect(() => {
+    // Add the first bill only on the client side after mount
+    if (fields.length === 0) {
+        addBill();
+    }
+  }, [fields, addBill]);
 
   useEffect(() => {
     if (user) {
@@ -114,21 +125,6 @@ export default function SubmitClaimPage() {
       fetchUserData();
     }
   }, [user, toast]);
-
-  const addBill = useCallback(() => {
-    append({
-      id: uuidv4(),
-      billDate: new Date(),
-      billNo: '',
-      category: '',
-      purpose: '',
-      amount: 0,
-      product: '',
-      cluster: '',
-      remarks: '',
-      peopleInvolved: [],
-    });
-  }, [append]);
 
   const onSubmit = async (values: z.infer<typeof claimSchema>) => {
     if (!user || !userData) {
