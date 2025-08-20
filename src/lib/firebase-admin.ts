@@ -1,6 +1,23 @@
 import admin from 'firebase-admin';
 import {credential} from 'firebase-admin';
 
+// --- Start of Environment Variable Check ---
+const requiredEnvVars = [
+  'FIREBASE_PROJECT_ID',
+  'FIREBASE_PRIVATE_KEY_ID',
+  'FIREBASE_PRIVATE_KEY',
+  'FIREBASE_CLIENT_EMAIL',
+  'FIREBASE_CLIENT_ID',
+  'FIREBASE_CLIENT_X509_CERT_URL'
+];
+
+const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
+
+if (missingEnvVars.length > 0) {
+  throw new Error(`Missing required Firebase admin environment variables: ${missingEnvVars.join(', ')}. Please check your .env file or environment configuration.`);
+}
+// --- End of Environment Variable Check ---
+
 // This is the service account key for your project.
 // It's safe to use on the server-side, but should never be exposed to the client.
 const serviceAccount = {
@@ -28,5 +45,3 @@ const auth = admin.auth();
 const storage = admin.storage();
 
 export { db, auth, storage };
-
-    
