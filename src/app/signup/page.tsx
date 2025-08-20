@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useEffect } from 'react';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -27,7 +28,7 @@ const formSchema = z.object({
 
 
 export default function SignupPage() {
-  const { signUpWithEmail, loading } = useAuth();
+  const { signUpWithEmail, loading, user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -38,6 +39,12 @@ export default function SignupPage() {
       password: '',
     },
   });
+
+  useEffect(() => {
+    if (user) {
+      router.replace('/dashboard');
+    }
+  }, [user, router]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {

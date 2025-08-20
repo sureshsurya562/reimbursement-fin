@@ -10,24 +10,24 @@ export default function DashboardPage() {
   const router = useRouter();
 
   useEffect(() => {
+    if (!loading && !user) {
+      router.replace('/login');
+    }
+  }, [user, loading, router]);
+
+   useEffect(() => {
     if (!loading && user) {
       // Assuming all users are employees for now
       router.replace('/employee');
     }
   }, [user, loading, router]);
 
-  if (loading || !user) {
-    return (
-       <div className="flex min-h-screen items-center justify-center">
-        <p>Loading...</p>
-      </div>
-    );
-  }
 
-  // This content will be briefly visible before redirect
+  // This will show a loading state while we check for the user.
+  // It will be replaced by the redirect logic if the user is not logged in.
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <p>Redirecting to your dashboard...</p>
+      <div className="flex min-h-screen items-center justify-center">
+      <p>Loading...</p>
     </div>
   );
 }
