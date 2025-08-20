@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -20,9 +21,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/use-auth';
-import { db, storage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { doc, getDoc, addDoc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useDropzone } from 'react-dropzone';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
@@ -31,6 +31,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { extractBillData, BillDataOutput } from '@/ai/flows/extract-bill-data';
+import { uploadFile } from '@/app/actions/upload-file';
 import { Badge } from '@/components/ui/badge';
 
 const billSchema = z.object({
@@ -113,7 +114,7 @@ const FileUploader = ({ fieldIndex, form }: { fieldIndex: number, form: any }) =
             setIsExtracting(false);
         }
       }
-    }, [fieldIndex, toast, setValue, getValues]);
+    }, [fieldIndex, toast, setValue]);
   
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
       onDrop,
@@ -265,12 +266,16 @@ export default function SubmitClaimPage() {
       });
 
       for (const bill of values.bills) {
-        const filePath = `claims/${claimId}/${bill.id}-${bill.file.name}`;
-        const storageRef = ref(storage, filePath);
+        // Use the new server-side upload function
+        const formData = new FormData();
+        formData.append('file', bill.file);
+        formData.append('claimId', claimId);
         
-        // Upload the file
-        const uploadResult = await uploadBytes(storageRef, bill.file);
-        const downloadURL = await getDownloadURL(uploadResult.ref);
+        const { downloadURL, filePath, error } = await uploadFile(formData);
+
+        if (error || !downloadURL || !filePath) {
+          throw new Error(error || 'File upload failed to return a URL.');
+        }
 
         const billRef = doc(collection(db, `claims/${claimId}/bills`));
         const { file, ...billDataToSave } = bill;
