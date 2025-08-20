@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -20,25 +21,14 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/use-auth';
-import { db, storage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { doc, getDoc, addDoc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { useDropzone } from 'react-dropzone';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
-import { CalendarIcon, UploadCloud, X, PlusCircle, Trash2, Loader2, Sparkles } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { extractBillData, BillDataOutput } from '@/ai/flows/extract-bill-data';
-import { Badge } from '@/components/ui/badge';
-import { uploadFile } from '@/app/actions/upload-file';
-
-const fileSchema = z.object({
-  name: z.string(),
-  type: z.string(),
-  size: z.number(),
-  base64: z.string(),
-}).refine(file => file.size > 0, 'A file is required.');
 
 const billSchema = z.object({
   id: z.string(),
@@ -47,13 +37,10 @@ const billSchema = z.object({
   category: z.string().min(1, 'Category is required.'),
   purpose: z.string().min(1, 'Purpose is required.'),
   amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
-  product: z.string().min(1, 'Product/Vendor is required.'), // Corresponds to vendorName from AI
+  product: z.string().min(1, 'Product/Vendor is required.'),
   cluster: z.string().min(1, 'Cluster is required.'),
   remarks: z.string().optional(),
   peopleInvolved: z.array(z.string()).optional(),
-  file: fileSchema,
-  aiData: z.any().optional(),
-  userCorrections: z.array(z.string()).optional(),
 });
 
 const claimSchema = z.object({
@@ -67,103 +54,6 @@ type UserData = {
   hodEmail: string;
   ccEmails: string[];
 };
-
-type BillFormValues = z.infer<typeof billSchema>;
-
-const ConfidenceBadge = ({ score }: { score: number | undefined }) => {
-  if (score === undefined) return null;
-  const level = score > 0.8 ? 'high' : score > 0.5 ? 'medium' : 'low';
-  const color = { high: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300', medium: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300', low: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300' }[level];
-  return <Badge variant="outline" className={`ml-2 border-0 ${color}`}><Sparkles className="mr-1 h-3 w-3"/> AI: {level}</Badge>
-};
-
-const FileUploader = ({ fieldIndex, form }: { fieldIndex: number, form: any }) => {
-    const { toast } = useToast();
-    const { getValues, setValue } = form;
-    const [isExtracting, setIsExtracting] = useState(false);
-
-    const onDrop = useCallback(async (acceptedFiles: File[]) => {
-      if (acceptedFiles.length > 0) {
-        const file = acceptedFiles[0];
-        setIsExtracting(true);
-        try {
-          const reader = new FileReader();
-          reader.readAsDataURL(file);
-          reader.onloadend = async () => {
-            const base64 = (reader.result as string).split(',')[1];
-            setValue(`bills.${fieldIndex}.file`, { name: file.name, type: file.type, size: file.size, base64 }, { shouldValidate: true });
-
-            const fileDataUri = reader.result as string;
-            const result = await extractBillData({ fileDataUri });
-            
-            if (result.data.billNumber) setValue(`bills.${fieldIndex}.billNo`, result.data.billNumber, { shouldValidate: true });
-            if (result.data.billDate) {
-                const date = new Date(result.data.billDate + 'T00:00:00');
-                if (!isNaN(date.getTime())) {
-                    setValue(`bills.${fieldIndex}.billDate`, date, { shouldValidate: true });
-                }
-            }
-            if (result.data.amount) setValue(`bills.${fieldIndex}.amount`, result.data.amount, { shouldValidate: true });
-            if (result.data.vendorName) setValue(`bills.${fieldIndex}.product`, result.data.vendorName, { shouldValidate: true });
-            if (result.data.purpose) setValue(`bills.${fieldIndex}.purpose`, result.data.purpose, { shouldValidate: true });
-            if (result.data.remarks) setValue(`bills.${fieldIndex}.remarks`, result.data.remarks, { shouldValidate: true });
-            if (result.data.transactionCategory) setValue(`bills.${fieldIndex}.category`, result.data.transactionCategory, { shouldValidate: true });
-            if (result.data.cluster) setValue(`bills.${fieldIndex}.cluster`, result.data.cluster, { shouldValidate: true });
-            
-            setValue(`bills.${fieldIndex}.aiData`, result);
-            setValue(`bills.${fieldIndex}.userCorrections`, []);
-
-            toast({ title: "AI Extraction Complete", description: "Fields have been pre-filled." });
-          };
-        } catch (e) {
-            console.error(e);
-            toast({ variant: "destructive", title: "AI Extraction Failed", description: "Could not extract data from the bill." });
-        } finally {
-            setIsExtracting(false);
-        }
-      }
-    }, [fieldIndex, toast, setValue]);
-  
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
-      onDrop,
-      accept: { 'image/*': ['.jpeg', '.png'], 'application/pdf': ['.pdf'] },
-      maxFiles: 1,
-    });
-
-    const currentFile = getValues(`bills.${fieldIndex}.file`);
-    const isProcessing = isExtracting;
-  
-    return (
-        <Controller
-          control={form.control}
-          name={`bills.${fieldIndex}.file`}
-          render={({ fieldState }) => (
-            <div {...getRootProps()} className={cn("border-2 border-dashed rounded-lg p-8 text-center cursor-pointer", isDragActive ? "border-primary" : "border-input", fieldState.error && "border-destructive")}>
-              <input {...getInputProps()} />
-              { isProcessing ? (
-                 <div className="flex flex-col items-center gap-2">
-                    <Loader2 className="h-12 w-12 text-muted-foreground animate-spin" />
-                    <p className="mt-2 text-sm text-muted-foreground">Extracting bill data...</p>
-                 </div>
-              ) : (
-                <>
-                  <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
-                  {currentFile && currentFile.size > 0 ? (
-                    <div>
-                      <p className="mt-2">{currentFile.name}</p>
-                      <Button variant="link" size="sm" className="text-red-500 h-auto p-0" onClick={(e) => { e.stopPropagation(); setValue(`bills.${fieldIndex}.file`, { name: '', type: '', size: 0, base64: '' }); }}>Remove</Button>
-                    </div>
-                  ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">{isDragActive ? "Drop the file here..." : "Drag 'n' drop a file here, or click to select one"}</p>
-                  )}
-                </>
-              )}
-              {fieldState.error && <FormMessage>{typeof fieldState.error.message === 'string' ? fieldState.error.message : 'A file is required'}</FormMessage>}
-            </div>
-          )}
-        />
-    );
-  };
 
 export default function SubmitClaimPage() {
   const { user } = useAuth();
@@ -180,7 +70,7 @@ export default function SubmitClaimPage() {
     },
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: 'bills',
   });
@@ -226,29 +116,14 @@ export default function SubmitClaimPage() {
       cluster: '',
       remarks: '',
       peopleInvolved: [],
-      file: { name: '', type: '', size: 0, base64: '' },
-      aiData: null,
-      userCorrections: [],
     });
   }, [append]);
-  
+
   useEffect(() => {
     if (fields.length === 0) {
       addBill();
     }
   }, [fields.length, addBill]);
-
-
-  const handleFieldEdit = (index: number, fieldName: keyof BillFormValues) => {
-    const currentBill = form.getValues(`bills.${index}`);
-    const corrections = currentBill.userCorrections || [];
-    if (currentBill.aiData && !corrections.includes(fieldName)) {
-       update(index, {
-        ...currentBill,
-        userCorrections: [...corrections, fieldName]
-      });
-    }
-  };
 
   const onSubmit = async (values: z.infer<typeof claimSchema>) => {
     if (!user || !userData) {
@@ -260,7 +135,7 @@ export default function SubmitClaimPage() {
     try {
       const claimId = uuidv4();
       const batch = writeBatch(db);
-      
+
       const claimRef = doc(db, 'claims', claimId);
       batch.set(claimRef, {
         claimId,
@@ -274,32 +149,14 @@ export default function SubmitClaimPage() {
       });
 
       for (const bill of values.bills) {
-        const fileId = uuidv4();
-        const filePath = `claims/${claimId}/${fileId}-${bill.file.name}`;
-        
-        const { downloadURL, error } = await uploadFile({
-            base64: bill.file.base64,
-            filePath: filePath,
-            contentType: bill.file.type,
-        });
-
-        if (error || !downloadURL) {
-            throw new Error(error || "File upload failed and returned no URL.");
-        }
-
         const billRef = doc(collection(db, `claims/${claimId}/bills`));
-        const { file, ...billDataToSave } = bill;
         batch.set(billRef, {
-          ...billDataToSave,
-          billDate: billDataToSave.billDate,
-          aiExtracted: bill.aiData?.data || null,
-          userCorrected: bill.userCorrections || [],
-          fileUrl: downloadURL,
-          filePath: filePath,
+          ...bill,
+          billDate: bill.billDate,
           status: 'pending',
         });
       }
-      
+
       const approvalRef = doc(db, `approvals`, uuidv4());
       batch.set(approvalRef, {
         claimId,
@@ -310,7 +167,7 @@ export default function SubmitClaimPage() {
       });
 
       await batch.commit();
-      
+
       toast({ title: 'Success', description: 'Your claim has been submitted successfully.' });
       router.push('/employee');
     } catch (error) {
@@ -326,7 +183,6 @@ export default function SubmitClaimPage() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 mt-8">
           {fields.map((field, index) => {
-             const aiData = form.watch(`bills.${index}.aiData`) as BillDataOutput | undefined;
              return (
             <Card key={field.id}>
               <CardHeader className="flex flex-row items-center justify-between">
@@ -338,15 +194,13 @@ export default function SubmitClaimPage() {
                 )}
               </CardHeader>
               <CardContent className="space-y-4">
-                <FileUploader fieldIndex={index} form={form} />
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                    <FormField
                       control={form.control}
                       name={`bills.${index}.billDate`}
                       render={({ field: { onChange, value, ...fieldProps } }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Bill Date <ConfidenceBadge score={aiData?.confidences?.billDate} /></FormLabel>
+                          <FormLabel>Bill Date</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -372,7 +226,6 @@ export default function SubmitClaimPage() {
                                 selected={value}
                                 onSelect={(date) => {
                                     if (date) onChange(date);
-                                    handleFieldEdit(index, 'billDate');
                                 }}
                                 disabled={(date) =>
                                   date > new Date() || date < new Date("1900-01-01")
@@ -390,9 +243,9 @@ export default function SubmitClaimPage() {
                         name={`bills.${index}.billNo`}
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Bill No. <ConfidenceBadge score={aiData?.confidences?.billNumber} /></FormLabel>
+                                <FormLabel>Bill No.</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="e.g. INV-123" {...field} onBlur={() => handleFieldEdit(index, 'billNo')}/>
+                                    <Input placeholder="e.g. INV-123" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -406,8 +259,8 @@ export default function SubmitClaimPage() {
                     name={`bills.${index}.category`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Transaction Category <ConfidenceBadge score={aiData?.confidences?.transactionCategory} /></FormLabel>
-                        <Select onValueChange={(value) => {field.onChange(value); handleFieldEdit(index, 'category')}} value={field.value}>
+                        <FormLabel>Transaction Category</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select a category" />
@@ -429,12 +282,12 @@ export default function SubmitClaimPage() {
                     name={`bills.${index}.cluster`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Cluster (Location) <ConfidenceBadge score={aiData?.confidences?.cluster} /></FormLabel>
-                        <Select onValueChange={(value) => {field.onChange(value); handleFieldEdit(index, 'cluster')}} value={field.value}>
+                        <FormLabel>Cluster (Location)</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select a location" />
-                            </SelectTrigger>
+                            </Trigger>
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="hq">Headquarters</SelectItem>
@@ -455,9 +308,9 @@ export default function SubmitClaimPage() {
                         name={`bills.${index}.product`}
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Product/Vendor <ConfidenceBadge score={aiData?.confidences?.vendorName} /></FormLabel>
+                                <FormLabel>Product/Vendor</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="e.g. Laptop Charger / Amazon" {...field} onBlur={() => handleFieldEdit(index, 'product')}/>
+                                    <Input placeholder="e.g. Laptop Charger / Amazon" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -468,9 +321,9 @@ export default function SubmitClaimPage() {
                         name={`bills.${index}.amount`}
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Amount <ConfidenceBadge score={aiData?.confidences?.amount} /></FormLabel>
+                                <FormLabel>Amount</FormLabel>
                                 <FormControl>
-                                    <Input type="number" placeholder="0.00" {...field} onBlur={() => handleFieldEdit(index, 'amount')}/>
+                                    <Input type="number" placeholder="0.00" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -483,9 +336,9 @@ export default function SubmitClaimPage() {
                     name={`bills.${index}.purpose`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Purpose <ConfidenceBadge score={aiData?.confidences?.purpose} /></FormLabel>
+                            <FormLabel>Purpose</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="e.g. Client meeting" {...field} onBlur={() => handleFieldEdit(index, 'purpose')}/>
+                                <Textarea placeholder="e.g. Client meeting" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -497,9 +350,9 @@ export default function SubmitClaimPage() {
                     name={`bills.${index}.remarks`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Remarks <span className="text-muted-foreground">(optional)</span><ConfidenceBadge score={aiData?.confidences?.remarks} /></FormLabel>
+                            <FormLabel>Remarks <span className="text-muted-foreground">(optional)</span></FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Any extra details..." {...field} onBlur={() => handleFieldEdit(index, 'remarks')}/>
+                                <Textarea placeholder="Any extra details..." {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -525,5 +378,3 @@ export default function SubmitClaimPage() {
     </div>
   );
 }
-
-    
